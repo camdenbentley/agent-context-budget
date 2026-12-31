@@ -1,0 +1,99 @@
+{
+  "servers": {
+    "issues": {
+      "jsonrpc": "2.0",
+      "id": 2,
+      "result": {
+        "tools": [
+          {
+            "name": "search_issues",
+            "description": "Search project issues by text, status, and assignee.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string",
+                  "description": "Text to search for in issue titles and descriptions."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "closed",
+                    "all"
+                  ],
+                  "description": "Filter issues by status."
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100,
+                  "default": 20
+                }
+              },
+              "required": [
+                "query"
+              ]
+            }
+          },
+          {
+            "name": "create_issue",
+            "description": "Create a new issue in the project.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string"
+                },
+                "labels": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "title"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "docs": {
+      "tools": [
+        {
+          "name": "searchIssues",
+          "description": "Find related issues while searching the documentation index.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "read_document",
+          "description": "Read a documentation page by its identifier.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "document_id": {
+                "type": "string",
+                "description": "Identifier of the documentation page."
+              }
+            },
+            "required": [
+              "document_id"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

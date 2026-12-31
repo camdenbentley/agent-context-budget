@@ -1,0 +1,9 @@
+{
+  // Cursor and VS Code configurations may contain comments.
+  "mcpServers": {
+    "issues": {
+      "command": "python3",
+      "args": ["mcp_demo.py"]
+    }
+  }
+}

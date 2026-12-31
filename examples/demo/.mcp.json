@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "issues": {
+      "command": "python3",
+      "args": [
+        "mcp_demo.py"
+      ]
+    },
+    "docs": {
+      "type": "http",
+      "url": "https://docs.example.com/mcp"
+    }
+  }
+}

@@ -1,0 +1,3 @@
+[mcp_servers.issues]
+command = "python3"
+args = ["mcp_demo.py"]

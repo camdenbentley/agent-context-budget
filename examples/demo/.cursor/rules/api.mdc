@@ -1,0 +1,7 @@
+---
+description: API conventions
+globs: api/**/*.py
+alwaysApply: false
+---
+
+Validate every incoming request and return consistent JSON error responses.

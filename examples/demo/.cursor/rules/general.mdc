@@ -1,0 +1,7 @@
+---
+description: General project conventions
+alwaysApply: true
+---
+
+- Run the test suite before opening a pull request.
+- Keep dependencies limited to those already approved by the maintainers.

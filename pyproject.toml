@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-context-budget"
+version = "0.1.0"
+description = "Measure the estimated startup context consumed by AI coding agent instructions, skills, and MCP tools."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Camden Bentley" }]
+requires-python = ">=3.9"
+keywords = ["mcp", "agents", "tokens", "context", "developer-tools", "ci"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.13",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/camdenbentley/agent-context-budget"
+Issues = "https://github.com/camdenbentley/agent-context-budget/issues"
+
+[project.scripts]
+agent-context-budget = "agent_context_budget.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
