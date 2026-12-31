@@ -133,7 +133,7 @@ class Protocol:
         init = self.rpc("initialize", {
             "protocolVersion": PROTOCOL,
             "capabilities": {},
-            "clientInfo": {"name": "agent-context-budget", "version": "0.1.0"},
+            "clientInfo": {"name": "agent-context-budget", "version": "0.2.0"},
         })
         version = init.get("protocolVersion")
         if isinstance(version, str):

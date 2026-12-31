@@ -192,6 +192,26 @@ To supply several servers in one file, use this format:
 
 If a saved list names a server that is not configured, the tool adds it as a standalone server for every selected agent and emits a warning. See [examples/tools.json](examples/tools.json).
 
+### Reusable MCP snapshots
+
+Save the results of probing once and reuse them offline, locally or in CI:
+
+```bash
+agent-context-budget . --probe --save-mcp-snapshot .agent-context-mcp.json
+agent-context-budget . --mcp-snapshot .agent-context-mcp.json
+agent-context-budget . --diff origin/main --mcp-snapshot .agent-context-mcp.json
+
+# Refresh all local servers
+agent-context-budget . --mcp-snapshot .agent-context-mcp.json --probe \
+  --save-mcp-snapshot .agent-context-mcp.json
+```
+
+Unlike `--tools-json`, `--mcp-snapshot` applies tool data only to configured, enabled servers. If a server has been removed, its saved tools are ignored. This makes snapshots useful when comparing Git revisions in which MCP servers were added or removed. The snapshot includes tool schemas and the instructions returned by each server. It does not include server command arguments, environment variables, request headers, or remote URL paths. Review tool descriptions before committing a snapshot, because servers may return private information in those descriptions.
+
+Explicit `--tools-json` data takes precedence. If you load a snapshot and also probe, only servers without saved data are probed, unless you also save a snapshot; saving while probing refreshes the selected servers. If a server's transport, executable name, or remote host changes, its previous data is not reused and a warning is issued.
+
+`--save-mcp-snapshot` can replace an existing snapshot but refuses to overwrite other kinds of files. If any probe fails, the previous snapshot is left unchanged. Snapshots contain only the servers successfully measured in that run.
+
 ### Usage data
 
 The tool cannot tell from configuration how often you use a server. Give it usage counts to get more specific suggestions:
@@ -219,7 +239,7 @@ agent-context-budget . --diff origin/main --max-increase 1k --tools-json tools-s
 
 The comparison reads committed files into a temporary directory without checking out branches or changing your working tree. It reports added, removed, and changed instructions, skills, and MCP tools, along with per-agent totals. An increase equal to `--max-increase` is allowed. Normal budget limits apply to the target state.
 
-Comparisons are offline. Supply the same saved MCP tool data to both sides with `--tools-json`; live probing cannot be used with `--diff`. As in a normal scan, a saved listing for a server that is absent on one side is counted as a standalone server and produces a warning. `--parents` and `--allow-external` are also unavailable in comparison mode. With `--user`, the same current user-level files are used on both sides. Submodules are not loaded and produce a warning. In CI, check out enough history to include the base revision (for example, `fetch-depth: 0`).
+Comparisons are offline. Supply the same saved MCP tool data to both sides with `--tools-json`; live probing cannot be used with `--diff`. As in a normal scan, a saved listing for a server that is absent on one side is counted as a standalone server and produces a warning. Use `--mcp-snapshot` instead to ignore saved data for servers that are absent on either side. `--parents` and `--allow-external` are also unavailable in comparison mode. With `--user`, the same current user-level files are used on both sides. Submodules are not loaded and produce a warning. In CI, check out enough history to include the base revision (for example, `fetch-depth: 0`).
 
 From Python:
 
@@ -277,6 +297,8 @@ This is a small benchmark, and the JSON samples are synthetic. Claude, Gemini, a
 | `--probe-remote` | Contact enabled remote HTTP/SSE MCP servers and list their tools. |
 | `--probe-server NAME` | Restrict probing to a named server. Repeatable. |
 | `--timeout SEC` | Timeout in seconds for each server. Default: 10. |
+| `--mcp-snapshot FILE` | Reuse an MCP snapshot for currently configured servers. |
+| `--save-mcp-snapshot FILE` | Save measured MCP tools and server instructions for offline reuse. |
 | `--tools-json [SERVER=]FILE` | Load saved MCP tools. Repeatable. |
 | `--mcp-config [AGENT=]FILE` | Load an additional MCP JSON or TOML configuration. Without AGENT, apply it to all selected agents. Repeatable. |
 | `--usage-json FILE` | Load MCP server usage counts. |

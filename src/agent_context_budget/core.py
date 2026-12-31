@@ -60,6 +60,8 @@ def scan(
     price_per_million: Optional[float] = None,
     similarity: float = 0.8,
     _content_hashes: Optional[Dict[str, str]] = None,
+    mcp_snapshot: Optional[Union[str, Path]] = None,
+    _snapshot_capture: Optional[Dict[str, object]] = None,
 ) -> dict:
     root = Path(path).expanduser()
     if not root.is_dir():
@@ -124,6 +126,17 @@ def scan(
 
     servers = Discovery(env, selected).collect(extras)
     load_saved(servers, list(tools_json or []), env, selected)
+    if mcp_snapshot is not None:
+        from .snapshots import apply as apply_snapshot, load as load_snapshot
+
+        def refresh(s):
+            if _snapshot_capture is None:
+                return False
+            if probe_only and s.name not in probe_only and s.id not in probe_only:
+                return False
+            return (probe and s.transport == "stdio") or (probe_remote and s.transport in ("http", "sse"))
+
+        apply_snapshot(servers, load_snapshot(mcp_snapshot), env, refresh)
 
     if probe_only:
         known = {s.name for s in servers} | {s.id for s in servers}
@@ -135,6 +148,10 @@ def scan(
     if probe or probe_remote:
         probe_servers(servers, env, root, env.home, local=probe, remote=probe_remote,
                       timeout=timeout, only=list(probe_only or []))
+
+    if _snapshot_capture is not None:
+        from .snapshots import capture
+        _snapshot_capture.update(capture(servers))
 
     items: List[dict] = []
     for it in instruction_items:

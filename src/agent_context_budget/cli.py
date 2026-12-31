@@ -60,6 +60,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--timeout", type=float, default=10.0, metavar="SEC", help="timeout for each server probe (default: 10)")
     p.add_argument("--tools-json", action="append", default=[], metavar="[SERVER=]FILE",
                    help="use a saved tools/list JSON file; repeatable")
+    p.add_argument("--mcp-snapshot", metavar="FILE", help="reuse a saved MCP snapshot without adding servers that are no longer configured")
+    p.add_argument("--save-mcp-snapshot", metavar="FILE", help="save measured MCP tools for offline reuse; with probing, refresh existing snapshot data")
     p.add_argument("--mcp-config", action="append", default=[], metavar="[AGENT=]FILE",
                    help="read an additional MCP configuration file; repeatable")
     p.add_argument("--usage-json", metavar="FILE", help="JSON mapping of MCP server names to usage counts")
@@ -112,13 +114,25 @@ def main(argv: Optional[List[str]] = None) -> int:
                 raise InputError("duplicate budget for agent %s" % name)
             budgets[name] = parse_amount(n)
 
+        from . import snapshots
+        if args.save_mcp_snapshot:
+            if args.diff is not None:
+                raise InputError("--save-mcp-snapshot cannot be combined with --diff")
+            snapshots.check_destination(args.save_mcp_snapshot)
         if args.diff is None and (args.to is not None or args.max_increase is not None):
             raise InputError("--to and --max-increase require --diff REV")
         from functools import partial
         from .revisions import compare
         runner = scan if args.diff is None else partial(
             compare, base=args.diff, target=args.to, max_increase=args.max_increase)
+        captured = {}
+        extra_options = {}
+        if args.mcp_snapshot:
+            extra_options["mcp_snapshot"] = args.mcp_snapshot
+        if args.save_mcp_snapshot:
+            extra_options["_snapshot_capture"] = captured
         report = runner(
+            **extra_options,
             path=args.path or args.directory or ".",
             agents=selected, user=args.user, home=args.home,
             nested=args.nested, parents=args.parents, allow_external=args.allow_external,
@@ -136,9 +150,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             output = render_comparison(report, fmt, args.top, args.details)
         else:
             output = render(report, fmt, args.top, args.details)
-        if args.output:
-            dest = Path(args.output)
-            # Avoid overwriting a file that contributed to this analysis.
+        if args.output or args.save_mcp_snapshot or args.mcp_snapshot:
+            # Avoid overwriting files that contributed to this analysis.
             protected = set()
             inventories = report.inventories if args.diff is not None else [report]
             for inventory in inventories:
@@ -156,6 +169,29 @@ def main(argv: Optional[List[str]] = None) -> int:
                 protected.add(split_binding(spec)[1].resolve())
             if args.usage_json:
                 protected.add(Path(args.usage_json).resolve())
+
+            if args.output and Path(args.output).resolve() in protected:
+                raise InputError("refusing to overwrite an input file: %s" % args.output)
+            if args.output and args.mcp_snapshot and Path(args.output).resolve() == Path(args.mcp_snapshot).expanduser().resolve():
+                raise InputError("refusing to overwrite an input file: %s" % args.output)
+            if args.save_mcp_snapshot:
+                snap = Path(args.save_mcp_snapshot).expanduser()
+                if snap.resolve() in protected:
+                    raise InputError("refusing to overwrite an input file: %s" % snap)
+                for spec in args.mcp_config:
+                    candidates = [Path(spec).expanduser()]
+                    if "=" in spec:
+                        candidates.append(Path(spec.split("=", 1)[1]).expanduser())
+                    if any(p.resolve() == snap.resolve() for p in candidates):
+                        raise InputError("refusing to overwrite an input file: %s" % snap)
+                if args.output and Path(args.output).resolve() == snap.resolve():
+                    raise InputError("report and MCP snapshot must be written to different files")
+                count = snapshots.save(snap, captured)
+                sys.stderr.write("agent-context-budget: saved %d MCP server(s) to %s\n" % (count, clean(str(snap))))
+            if args.mcp_snapshot:
+                protected.add(Path(args.mcp_snapshot).expanduser().resolve())
+        if args.output:
+            dest = Path(args.output)
             if dest.resolve() in protected:
                 raise InputError("refusing to overwrite an input file: %s" % dest)
             try:

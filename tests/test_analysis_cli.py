@@ -255,7 +255,8 @@ class CLITests(Base):
         p = subprocess.run([sys.executable, "-m", "agent_context_budget", "--version"],
                            capture_output=True, text=True, env=env)
         self.assertEqual(p.returncode, 0)
-        self.assertIn("0.1.0", p.stdout)
+        from agent_context_budget import __version__
+        self.assertIn(__version__, p.stdout)
 
     def test_example_project(self):
         code, out, err = self.cli(str(ROOT / "examples" / "demo"),
