@@ -202,6 +202,34 @@ agent-context-budget . --usage-json usage.json --probe
 
 `usage.json` maps server names to call counts, for example `{"issues": 42, "docs": 1}`. Servers with two or fewer recorded calls are flagged.
 
+## Compare Git revisions
+
+See how a branch or your uncommitted changes affect each agent's context before merging. This requires Git.
+
+```bash
+# Compare the last commit with the working tree, including untracked files
+agent-context-budget . --diff HEAD
+
+# Compare two committed revisions
+agent-context-budget . --diff v1.0 --to HEAD -f markdown
+
+# Fail a pull request if any agent gains more than 1,000 tokens
+agent-context-budget . --diff origin/main --max-increase 1k --tools-json tools-snapshot.json
+```
+
+The comparison reads committed files into a temporary directory without checking out branches or changing your working tree. It reports added, removed, and changed instructions, skills, and MCP tools, along with per-agent totals. An increase equal to `--max-increase` is allowed. Normal budget limits apply to the target state.
+
+Comparisons are offline. Supply the same saved MCP tool data to both sides with `--tools-json`; live probing cannot be used with `--diff`. As in a normal scan, a saved listing for a server that is absent on one side is counted as a standalone server and produces a warning. `--parents` and `--allow-external` are also unavailable in comparison mode. With `--user`, the same current user-level files are used on both sides. Submodules are not loaded and produce a warning. In CI, check out enough history to include the base revision (for example, `fetch-depth: 0`).
+
+From Python:
+
+```python
+from agent_context_budget.revisions import compare
+
+changes = compare(".", base="HEAD", agents=["claude"])
+print(changes["agents"]["claude"]["delta_startup"])
+```
+
 ## Token estimation
 
 The default `calibrated` estimator starts with the usual characters/4 approximation and adjusts it for word-like pieces and structural punctuation:
@@ -256,6 +284,9 @@ This is a small benchmark, and the JSON samples are synthetic. Claude, Gemini, a
 | `--agent-budget AGENT=N` | Set an agent-specific budget, overriding `--budget`. Repeatable. |
 | `--warn-at PERCENT` | Mark the budget as a warning when usage reaches this percentage. Default: 80. |
 | `--include-deferred` | Include deferred instructions, skills, and rules in budget checks. |
+| `--diff REV` | Compare a Git revision with the current working tree. |
+| `--to REV` | With `--diff`, use this Git revision as the target. |
+| `--max-increase N` | With `--diff`, fail if any agent gains more than N tokens counted toward its budget. |
 | `--strict` | Return exit code 3 if there are warnings or unmeasured enabled servers. |
 | `--estimator {calibrated,chars4}` | Token estimation method. Default: `calibrated`. |
 | `--context-window N` | Context window used for percentages. Default: 200000. |
@@ -272,7 +303,7 @@ This is a small benchmark, and the JSON samples are synthetic. Claude, Gemini, a
 | Code | Meaning |
 |---|---|
 | 0 | Completed without exceeding a budget. |
-| 1 | At least one selected agent exceeded its budget. Equal to the budget is allowed. |
+| 1 | At least one selected agent exceeded its budget or its `--max-increase` limit. Equal to the limit is allowed. |
 | 2 | Invalid arguments, unreadable required input, or unwritable output. |
 | 3 | `--strict` found warnings or unmeasured enabled servers, and no budget was exceeded. |
 | 130 | Interrupted. |

@@ -1,6 +1,8 @@
 """Combine instruction discovery, MCP measurements, and budget checks."""
 from __future__ import annotations
 
+import hashlib
+import json
 import math
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Union
@@ -57,6 +59,7 @@ def scan(
     context_window: int = 200000,
     price_per_million: Optional[float] = None,
     similarity: float = 0.8,
+    _content_hashes: Optional[Dict[str, str]] = None,
 ) -> dict:
     root = Path(path).expanduser()
     if not root.is_dir():
@@ -188,6 +191,9 @@ def scan(
                     if isinstance(tool.get("inputSchema"), dict) and isinstance(tool.get("inputSchema", {}).get("properties"), dict) else 0,
                 "_text": "",
             })
+            if _content_hashes is not None:
+                _content_hashes[tid] = hashlib.sha256(
+                    json.dumps(tool, sort_keys=True, ensure_ascii=True).encode("ascii")).hexdigest()
             if allowed:
                 total += tokens
                 output_tokens += out_count
@@ -203,6 +209,9 @@ def scan(
                 "note": "instructions returned by MCP initialize", "imported_by": [],
                 "_text": "",
             })
+            if _content_hashes is not None:
+                _content_hashes["mcp:%s#instructions" % s.id] = hashlib.sha256(
+                    s.server_instructions.encode("utf-8", "surrogatepass")).hexdigest()
             total += n
         pub["tokens"] = total if s.status in ("saved", "probed") else None
         pub["filtered_tools"] = filtered
@@ -294,7 +303,10 @@ def scan(
     ]
 
     for i in items:
-        i.pop("_text", None)
+        text = i.pop("_text", None)
+        if _content_hashes is not None and i["id"] not in _content_hashes:
+            _content_hashes[i["id"]] = hashlib.sha256(
+                (text or "").encode("utf-8", "surrogatepass")).hexdigest()
 
     return {
         "tool": "agent-context-budget",

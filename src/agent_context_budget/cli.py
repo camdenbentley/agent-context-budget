@@ -77,6 +77,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-f", "--format", choices=("text", "json", "markdown", "md"), default="text", help="output format (default: text)")
     p.add_argument("-o", "--output", metavar="FILE", help="write the report to FILE")
     p.add_argument("--top", type=int, default=10, metavar="N", help="maximum entries in ranked sections; 0 shows all (default: 10)")
+    p.add_argument("--diff", metavar="REV", help="compare a Git revision with the current working tree")
+    p.add_argument("--to", metavar="REV", help="with --diff, compare against this Git revision instead of the working tree")
+    p.add_argument("--max-increase", type=amount, metavar="N",
+                   help="with --diff, fail if any agent gains more than N checked tokens")
     p.add_argument("--details", action="store_true", help="include a full inventory of instructions and tools")
     return p
 
@@ -108,7 +112,13 @@ def main(argv: Optional[List[str]] = None) -> int:
                 raise InputError("duplicate budget for agent %s" % name)
             budgets[name] = parse_amount(n)
 
-        report = scan(
+        if args.diff is None and (args.to is not None or args.max_increase is not None):
+            raise InputError("--to and --max-increase require --diff REV")
+        from functools import partial
+        from .revisions import compare
+        runner = scan if args.diff is None else partial(
+            compare, base=args.diff, target=args.to, max_increase=args.max_increase)
+        report = runner(
             path=args.path or args.directory or ".",
             agents=selected, user=args.user, home=args.home,
             nested=args.nested, parents=args.parents, allow_external=args.allow_external,
@@ -121,20 +131,26 @@ def main(argv: Optional[List[str]] = None) -> int:
             similarity=args.similarity,
         )
         fmt = "markdown" if args.format == "md" else args.format
-        output = render(report, fmt, args.top, args.details)
+        if args.diff is not None:
+            from .revisions import render_comparison
+            output = render_comparison(report, fmt, args.top, args.details)
+        else:
+            output = render(report, fmt, args.top, args.details)
         if args.output:
             dest = Path(args.output)
             # Avoid overwriting a file that contributed to this analysis.
-            root = Path(report["root"])
             protected = set()
-            for item in report["items"]:
-                for label in [item.get("path", "")]:
-                    if label and not label.startswith("~/"):
-                        protected.add((root / label).resolve() if not Path(label).is_absolute() else Path(label).resolve())
-            for s in report["servers"]:
-                for label in s["sources"]:
-                    if not label.startswith("~/"):
-                        protected.add((root / label).resolve())
+            inventories = report.inventories if args.diff is not None else [report]
+            for inventory in inventories:
+                root = Path(inventory["root"])
+                for item in inventory["items"]:
+                    for label in [item.get("path", "")]:
+                        if label and not label.startswith("~/"):
+                            protected.add((root / label).resolve() if not Path(label).is_absolute() else Path(label).resolve())
+                for s in inventory["servers"]:
+                    for label in s["sources"]:
+                        if not label.startswith("~/"):
+                            protected.add((root / label).resolve())
             for spec in args.tools_json:
                 from .mcp import split_binding
                 protected.add(split_binding(spec)[1].resolve())
